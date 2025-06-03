@@ -1,0 +1,91 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/@prisma/generated/prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Album {
+  id          Int      @id @default(autoincrement())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  title       String   @db.VarChar(255)
+  // author      User     @relation(fields: [authorId], references: [id])
+  // authorId    Int
+  description String?
+
+  TagsOnAlbums   TagsOnAlbums[]
+  PhotosInAlbums PhotosInAlbums[]
+}
+
+model Photo {
+  id             Int              @id @default(autoincrement())
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  // author    User     @relation(fields: [authorId], references: [id])
+  // authorId  Int
+  link           String
+  name           String?
+  size           Int
+  TagsOnPhotos   TagsOnPhotos[]
+  PhotosInAlbums PhotosInAlbums[]
+}
+
+model Tag {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String?
+
+  TagsOnPhotos TagsOnPhotos[]
+  TagsOnAlbums TagsOnAlbums[]
+}
+
+model TagsOnPhotos {
+  photo      Photo    @relation(fields: [photoId], references: [id])
+  photoId    Int
+  tag        Tag      @relation(fields: [tagId], references: [id])
+  tagId      Int
+  assignedAt DateTime @default(now())
+  assignedBy String
+
+  @@id([photoId, tagId])
+}
+
+model TagsOnAlbums {
+  album      Album    @relation(fields: [albumId], references: [id])
+  albumId    Int
+  tag        Tag      @relation(fields: [tagId], references: [id])
+  tagId      Int
+  assignedAt DateTime @default(now())
+  assignedBy String
+
+  @@id([albumId, tagId])
+}
+
+model PhotosInAlbums {
+  album      Album    @relation(fields: [albumId], references: [id])
+  albumId    Int
+  photo      Photo    @relation(fields: [photoId], references: [id])
+  photoId    Int
+  assignedAt DateTime @default(now())
+  assignedBy String
+
+  @@id([albumId, photoId])
+}
+
+// model User {
+//   id     Int     @id @default(autoincrement())
+//   email  String  @unique
+//   name   String?
+//   photos Photo[]
+//   albums Album[]
+// }
