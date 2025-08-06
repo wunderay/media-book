@@ -6,7 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  output   = "../node_modules/@prisma/generated/prisma/client"
+  output   = "../app/generated/prisma/client"
 }
 
 datasource db {
@@ -18,7 +18,7 @@ model Album {
   id          Int      @id @default(autoincrement())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  title       String   @db.VarChar(255)
+  name        String   @db.VarChar(255)
   // author      User     @relation(fields: [authorId], references: [id])
   // authorId    Int
   description String?
@@ -28,7 +28,7 @@ model Album {
 }
 
 model Photo {
-  id             Int              @id @default(autoincrement())
+  id             String           @id @default(ulid())
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   // author    User     @relation(fields: [authorId], references: [id])
@@ -36,6 +36,8 @@ model Photo {
   link           String
   name           String?
   size           Int
+  width          Int
+  height         Int
   TagsOnPhotos   TagsOnPhotos[]
   PhotosInAlbums PhotosInAlbums[]
 }
@@ -51,11 +53,10 @@ model Tag {
 
 model TagsOnPhotos {
   photo      Photo    @relation(fields: [photoId], references: [id])
-  photoId    Int
+  photoId    String
   tag        Tag      @relation(fields: [tagId], references: [id])
   tagId      Int
   assignedAt DateTime @default(now())
-  assignedBy String
 
   @@id([photoId, tagId])
 }
@@ -66,7 +67,6 @@ model TagsOnAlbums {
   tag        Tag      @relation(fields: [tagId], references: [id])
   tagId      Int
   assignedAt DateTime @default(now())
-  assignedBy String
 
   @@id([albumId, tagId])
 }
@@ -75,17 +75,14 @@ model PhotosInAlbums {
   album      Album    @relation(fields: [albumId], references: [id])
   albumId    Int
   photo      Photo    @relation(fields: [photoId], references: [id])
-  photoId    Int
+  photoId    String
   assignedAt DateTime @default(now())
-  assignedBy String
 
   @@id([albumId, photoId])
 }
 
-// model User {
-//   id     Int     @id @default(autoincrement())
-//   email  String  @unique
-//   name   String?
-//   photos Photo[]
-//   albums Album[]
-// }
+model Settings {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  value String
+}

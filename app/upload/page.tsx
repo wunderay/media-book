@@ -1,39 +1,23 @@
-'use client'
-import { useActionState } from "react";
-import { State, uploadImages } from '@/app/lib/actions'
+import FormAutocomplete from "./formAutocomplete";
+import UploadButton from "./uploadButton";
+import { getAlbumList, getTagList } from "../lib/actions";
+import { Suspense } from "react";
+import UploadForm from "./form";
+import { Skeleton } from "@mui/material";
 
-declare module "react" {
-    interface InputHTMLAttributes<T> extends HTMLAttributes<T> {
-        webkitdirectory?: string;
-    }
-}
-
-
-
-export default function Page() {
-    const initialState: State = { message: null, errors: [] };
-
-    const [state, formAction] = useActionState(uploadImages, initialState)
+export default async function Page() {
+    const tags = getTagList();
+    const albums = getAlbumList();
 
     return <>
-    <h1>Upload Images</h1>
-        <div>
-            <h2>{state.message}</h2>
-            {state.errors.length > 0 && <div>Errors: 
-                 <ol>{state.errors?.map(error => <li key={error.name}>
-                    <p>{error.code}</p>
-                    <p>{error.message}</p>
-                    <p>File: {error.name}</p>
-                 </li>)}
-                </ol>
-            </div>}
-        </div>
-        <form action={formAction}>
-            <p>This is a form to upload images</p>
-            <label>Upload Image: 
-            <input type="file" id="fileInput" name="images" accept="image/*" multiple/>
-            </label>
-            <button type="submit">Upload Images</button>
-        </form>
+        <UploadForm>
+            <UploadButton/>
+            <Suspense fallback={<Skeleton variant="rectangular" width={500} height={56}/>}>
+                <FormAutocomplete items={tags} label="Add Tags" placeholder="Tags" id="tag-autocomplete" name="tags"/>
+            </Suspense>
+            <Suspense fallback={<Skeleton variant="rectangular" width={500} height={56}/>}>
+                <FormAutocomplete items={albums} label="Add to Album(s)" placeholder="Albums" id="album-autocomplete" name="albums"/>
+            </Suspense>
+        </UploadForm>
     </>
 }

@@ -19,9 +19,11 @@
 
 # prisma 
 generated/prisma/
+/app/generated/prisma
 
 # production
 /build
+/public/images
 
 # misc
 .DS_Store
