@@ -6,17 +6,11 @@ import {
   Prisma as PrismaNamespace,
   Tag,
 } from "../generated/prisma/client";
-import { writeFile } from "fs/promises";
+import { rm, writeFile } from "fs/promises";
 import { nanoid } from "nanoid";
 import imageSize from "image-size";
 import { redirect } from "next/navigation";
-import path from "path";
-
-export type error = {
-  name?: string | null;
-  code?: string | null;
-  message?: string | null;
-};
+import identifyError, { error } from "./errors";
 
 export type State = {
   errors?: error[];
@@ -24,9 +18,8 @@ export type State = {
 };
 
 export type TagState = {
-  error?: error;
-  tag?: Tag;
-  tags?: Tag[];
+  errors?: unknown;
+  message?: string | null;
 };
 
 export type ImageObject = {
@@ -52,27 +45,34 @@ export async function setSettings(prevState: State, formData: FormData) {
   });
 }
 
-export async function uploadImages(
+const pathname = "public/images/";
+
+async function uploadPhoto(buffer: Uint8Array<ArrayBuffer>, filename: string) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  await writeFile(pathname + filename, buffer, {
+    signal,
+  });
+  console.log("Uploaded: " + filename);
+}
+
+async function createPhoto(
   images: File[]
 ): Promise<{ images: Photo[]; errors: error[] }> {
   const errorList: error[] = [];
   const imageList: Photo[] = [];
 
-  const combinedResults = await Promise.all(
+  await Promise.all(
     images.map(async (image) => {
       try {
-        const newFileName = nanoid(10) + "_" + image.name;
-        const controller = new AbortController();
-        const { signal } = controller;
+        const newFileName = nanoid(10) + "_" + image.name.slice(30);
         const arrayBuffer = await image.arrayBuffer();
         const buffer = new Uint8Array(arrayBuffer);
         const dimensions = imageSize(buffer);
-        await writeFile("public/images/" + newFileName, buffer, { signal });
-
-        console.log("Uploaded: " + newFileName);
+        await uploadPhoto(buffer, newFileName);
 
         const imageObject: ImageObject = {
-          link: "images/" + newFileName,
+          link: newFileName,
           name: image.name,
           size: image.size,
           height: dimensions.height,
@@ -86,56 +86,20 @@ export async function uploadImages(
             },
           });
 
-          console.log(result);
           imageList.push(result);
           return result;
         } catch (error) {
-          if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
-            errorList.push({
-              name: image.name,
-              code: error.code,
-              message: error.message,
-            });
-          } else if (
-            error instanceof PrismaNamespace.PrismaClientUnknownRequestError
-          ) {
-            errorList.push({
-              name: image.name,
-              message: error.message,
-            });
-          }
-          console.log(error);
+          const foundError = identifyError(error);
+          errorList.push(foundError);
         }
       } catch (err) {
         // When a request is aborted - err is an AbortError
-        console.error(err);
-        errorList.push({
-          message: "AbortError",
-        });
+        const foundError = identifyError(err);
+        errorList.push(foundError);
       }
     })
   );
-
-  console.log(combinedResults);
-
   return { images: imageList, errors: errorList };
-}
-
-export async function getPhotos(photoIdList?: string[]) {
-  if (!photoIdList) {
-    // Return first 10 photos
-    const result = await prisma.photo.findMany();
-
-    return result;
-  }
-
-  const response = await prisma.photo.findMany({
-    where: {
-      id: { in: photoIdList },
-    },
-  });
-
-  return response;
 }
 
 export async function handleEditPhoto(prevState: State, formData: FormData) {
@@ -156,12 +120,11 @@ export async function handleEditPhoto(prevState: State, formData: FormData) {
   const subTags = dbTags.difference(userTags);
 
   if (addTags.size > 0) {
-    const response = await prisma.tagsOnPhotos.createMany;
   }
 }
 
 export async function createTag(
-  prevState: State,
+  prevState,
   formData: FormData
 ): Promise<TagState> {
   const tagName = formData.get("tagName") as string;
@@ -177,9 +140,8 @@ export async function createTag(
       },
     });
 
-    if (request) {
-      const response: TagState = { tag: request };
-      return response;
+    if (!request) {
+      throw request;
     }
   } catch (error) {
     if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
@@ -190,76 +152,13 @@ export async function createTag(
       };
 
       const response: TagState = {
-        error: tagError,
+        errors: tagError,
       };
       return response;
     }
     console.log(error);
   }
-  const response: TagState = {
-    error: {
-      message: "Unknown error when creating tag",
-    },
-  };
-  return response;
-}
-
-export async function getTag(prevState: State, formData: FormData) {
-  const tagName = formData.get("tagName") as string;
-
-  try {
-    const request = await prisma.tag.findFirstOrThrow({
-      where: { name: tagName },
-    });
-    return request;
-  } catch (error) {
-    if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
-      const tagError: error = {
-        name: tagName,
-        code: error.code,
-        message: error.message,
-      };
-
-      const response: TagState = {
-        error: tagError,
-      };
-      return response;
-    }
-    console.log(error);
-  }
-
-  const response: TagState = {
-    error: {
-      message: "Encountered error searching for tag",
-    },
-  };
-  return response;
-}
-
-export async function getTagList() {
-  try {
-    const response = await prisma.tag.findMany();
-    if (response) {
-      return response;
-    }
-  } catch (error) {
-    if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
-      const tagError: error = {
-        code: error.code,
-        message: error.message,
-      };
-
-      console.log(tagError);
-
-      return [];
-    }
-    if (error instanceof PrismaNamespace.PrismaClientUnknownRequestError) {
-      console.log(error);
-      return [];
-    }
-    console.log(error);
-  }
-  return [];
+  redirect("/tags");
 }
 
 export async function editTag(prevState: State, formData: FormData) {
@@ -316,14 +215,14 @@ export async function deleteTag(prevState: State, formData: FormData) {
       };
 
       const response: TagState = {
-        error: tagError,
+        errors: tagError,
       };
       return response;
     }
     console.log(error);
   }
   const response: TagState = {
-    error: {
+    errors: {
       message: "Unknown error deleting tag",
     },
   };
@@ -357,19 +256,28 @@ export async function deletePhotos(photoIdList: string[]) {
       },
     });
 
+    const filesToBeDeleted = await prisma.photo.findMany({
+      where: {
+        id: { in: photoIdList },
+      },
+      select: { name: true },
+    });
+
     const transaction = await prisma.$transaction([
       deleteTagsOnPhotos,
       deletePhotosInAlbums,
       deletePhotos,
     ]);
 
-    if (transaction) {
+    if (filesToBeDeleted && transaction) {
+      filesToBeDeleted.map((filename) => rm(pathname + filename));
+
       return {
         message: "Successfully deleted photos",
       };
     }
   } catch (error) {
-    console.log(error);
+    identifyError(error);
     return {
       errors: [error],
       message: "Encountered Error deleting photo(s)",
@@ -378,20 +286,8 @@ export async function deletePhotos(photoIdList: string[]) {
 }
 
 export async function createAlbum(prevState: State, formData: FormData) {}
-export async function getAlbum(prevState: State, formData: FormData) {}
-export async function getAlbumList() {
-  try {
-    const albums = await prisma.album.findMany();
-    return albums;
-  } catch (error) {
-    console.log(error);
-  }
-  const response: Album[] = [];
-
-  return response;
-}
 export async function updateAlbum(prevState: State, formData: FormData) {}
-export async function deleteAlbum(prevState: State, formData: FormData) {}
+export async function deleteAlbum(prevState: State,  formData: FormData) {}
 
 export async function handleCreatePhoto(prevState: State, formData: FormData) {
   const images = formData.getAll("images") as File[];
@@ -399,7 +295,7 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
   const albums = formData.getAll("albums") as unknown as Album[];
   const errorList: error[] = [];
 
-  const imageResult = await uploadImages(images);
+  const imageResult = await createPhoto(images);
 
   if (imageResult.errors?.length) {
     // add errors to errorlist if any
@@ -413,41 +309,30 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
     //apply tags to each image
     imageResult.images.forEach(async (image) => {
       try {
-        if (albums?.length) {
-          await prisma.photosInAlbums.createMany({
-            data: albums.map((album) => {
-              return { albumId: album.id, photoId: image.id };
-            }),
-          });
+        if (albums?.length > 0) {
+          console.log(albums);
+          // await prisma.photosInAlbums.createMany({
+          //   data: albums.map((album) => {
+          //     console.log("trying to create album");
+          //     return { albumId: album.id, photoId: image.id };
+          //   }),
+          // });
         }
-        if (tags?.length) {
+        if (tags?.length > 0) {
           await prisma.tagsOnPhotos.createMany({
             data: tags.map((tag) => {
+              console.log("trying to create tag");
               return { photoId: image.id, tagId: tag.id };
             }),
           });
         }
       } catch (error) {
-        if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
-          errorList.push({
-            name: image.name,
-            code: error.code,
-            message: error.message,
-          });
-        } else if (
-          error instanceof PrismaNamespace.PrismaClientUnknownRequestError
-        ) {
-          errorList.push({
-            name: image.name,
-            message: error.message,
-          });
-        }
-        console.log(error);
+        errorList.push(identifyError(error));
       }
     });
 
-    if (albums?.length) {
-      if (tags?.length) {
+    if (albums?.length > 0) {
+      if (tags?.length > 0) {
         albums.forEach(async (album) => {
           //apply tags to each album if any
           try {
@@ -481,7 +366,6 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
     }
   }
 
-  console.log("Success");
   console.log(imageResult.images[0]);
   redirect("/view/" + imageResult.images[0].id);
 }

@@ -24,7 +24,7 @@ export default function UploadButton() {
       {
         state && state ? Array.from(state).map((img) => {
           return <ImageListItem key={img.name}>
-            <img src={URL.createObjectURL(img)} loading='lazy' />
+            <img src={URL.createObjectURL(img)} loading='lazy' alt='image preview' />
           </ImageListItem>
         }) : (<div></div>)
       }

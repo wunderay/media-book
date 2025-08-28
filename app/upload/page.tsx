@@ -1,13 +1,17 @@
 import FormAutocomplete from "./formAutocomplete";
 import UploadButton from "./uploadButton";
-import { getAlbumList, getTagList } from "../lib/actions";
 import { Suspense } from "react";
-import UploadForm from "./form";
+import UploadForm from "./uploadForm";
 import { Skeleton } from "@mui/material";
+import { getTagList, getAlbumList, isTagArray, isAlbumArray } from "../lib/data";
+import { Album, Tag } from "../generated/prisma/client";
 
 export default async function Page() {
-    const tags = getTagList();
-    const albums = getAlbumList();
+    const tagList = await getTagList();
+    const albumList = await getAlbumList();
+
+    const tags: Tag[] = isTagArray(tagList) ? tagList : [];
+    const albums: Album[] = isAlbumArray(albumList) ? albumList : [];
 
     return <>
         <UploadForm>

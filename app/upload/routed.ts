@@ -3,7 +3,7 @@ import { writeFile } from 'fs';
 import { nanoid } from 'nanoid';
 import prisma from '../lib/prisma';
 import { Prisma as PrismaNamespace} from '../generated/prisma/client'
-import { error } from '../lib/actions'
+import { error } from "../lib/errors";
 import { NextRequest } from 'next/server';
 import { buffer } from 'stream/consumers';
  

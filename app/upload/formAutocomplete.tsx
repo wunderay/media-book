@@ -2,10 +2,9 @@
 import TextField from '@mui/material/TextField';
 import { Album, Tag} from '../generated/prisma/client'
 import { Autocomplete } from '@mui/material';
-import { use } from 'react';
 
 interface Props {
-    items: Promise<Tag[] | Album[]>, 
+    items: Tag[] | Album[], 
     label: string, 
     placeholder: string
     id: string,
@@ -13,7 +12,7 @@ interface Props {
 }
 
 export default function FormAutocomplete(props: Props) {
-    const items = use(props.items)
+    const items = props.items
 
     return  <Autocomplete
                 multiple

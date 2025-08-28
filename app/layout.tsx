@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
+import NavBar from "./navBar";
 
 
 const geistSans = localFont({
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title: {
     template: '%s | MediaBook',
     default: 'MediaBook',
-  },  description: "Your personal archive of everything",
+  }, description: "Your personal archive of everything",
 };
 
 export default function RootLayout({
@@ -33,6 +34,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AppRouterCacheProvider>
+          <NavBar></NavBar>
           {children}
         </AppRouterCacheProvider>
       </body>
