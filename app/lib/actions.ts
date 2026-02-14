@@ -13,8 +13,8 @@ import { redirect } from "next/navigation";
 import identifyError, { error } from "./errors";
 
 export type State = {
-  errors?: error[];
-  message: string | null;
+  errors?: error;
+  message: string;
 };
 
 export type TagState = {
@@ -57,7 +57,7 @@ async function uploadPhoto(buffer: Uint8Array<ArrayBuffer>, filename: string) {
 }
 
 async function createPhoto(
-  images: File[]
+  images: File[],
 ): Promise<{ images: Photo[]; errors: error[] }> {
   const errorList: error[] = [];
   const imageList: Photo[] = [];
@@ -65,7 +65,7 @@ async function createPhoto(
   await Promise.all(
     images.map(async (image) => {
       try {
-        const newFileName = nanoid(10) + "_" + image.name.slice(30);
+        const newFileName = nanoid(10) + "_" + image.name.slice(0, 30);
         const arrayBuffer = await image.arrayBuffer();
         const buffer = new Uint8Array(arrayBuffer);
         const dimensions = imageSize(buffer);
@@ -97,7 +97,7 @@ async function createPhoto(
         const foundError = identifyError(err);
         errorList.push(foundError);
       }
-    })
+    }),
   );
   return { images: imageList, errors: errorList };
 }
@@ -125,7 +125,7 @@ export async function handleEditPhoto(prevState: State, formData: FormData) {
 
 export async function createTag(
   prevState,
-  formData: FormData
+  formData: FormData,
 ): Promise<TagState> {
   const tagName = formData.get("tagName") as string;
   const tagDescription = formData.get("tagDescription")
@@ -285,22 +285,47 @@ export async function deletePhotos(photoIdList: string[]) {
   }
 }
 
-export async function createAlbum(prevState: State, formData: FormData) {}
-export async function updateAlbum(prevState: State, formData: FormData) {}
-export async function deleteAlbum(prevState: State,  formData: FormData) {}
+export async function createAlbum(prevState: State, formData: FormData) {
+  const albumName = formData.get("name") as string;
+  const description = formData.get("description") as string;
+  const tags: Tag[] = JSON.parse(formData.get("tags") as string);
 
-export async function handleCreatePhoto(prevState: State, formData: FormData) {
-  const images = formData.getAll("images") as File[];
-  const tags = formData.getAll("tags") as unknown as Tag[];
-  const albums = formData.getAll("albums") as unknown as Album[];
-  const errorList: error[] = [];
+  try {
+    const album = await prisma.album.create({
+      data: {
+        name: albumName,
+        description: description,
+      },
+    });
 
-  const imageResult = await createPhoto(images);
-
-  if (imageResult.errors?.length) {
-    // add errors to errorlist if any
-    errorList.push(...imageResult.errors);
+    if (album && tags) {
+      if (tags?.length > 0) {
+        await prisma.tagsOnAlbums.createMany({
+          data: tags.map((tag) => {
+            return { albumId: album.id, tagId: tag.id };
+          }),
+        });
+      }
+    }
+  } catch (error) {
+    identifyError(error);
+    return { message: "Error encountered while creating album. " };
   }
+  redirect("/album");
+}
+export async function updateAlbum(prevState: State, formData: FormData) {}
+export async function deleteAlbum(prevState: State, formData: FormData) {}
+
+export async function handleCreatePhoto(formData: FormData) {
+  console.log(formData);
+  const images = formData.getAll("images") as File[];
+  const tags: Tag[] = JSON.parse(formData.get("tags") as string);
+  const albums: Album[] = JSON.parse(formData.get("albums") as string);
+  console.log("Images");
+  console.log(images);
+  console.log("Tags:");
+  console.log(tags);
+  const imageResult = await createPhoto(images);
 
   if (imageResult.images?.length) {
     //verify tags exist
@@ -310,6 +335,7 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
     imageResult.images.forEach(async (image) => {
       try {
         if (albums?.length > 0) {
+          console.log("Albums");
           console.log(albums);
           // await prisma.photosInAlbums.createMany({
           //   data: albums.map((album) => {
@@ -319,15 +345,30 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
           // });
         }
         if (tags?.length > 0) {
-          await prisma.tagsOnPhotos.createMany({
+          // const tagIds = await prisma.tag.findMany({where: {name: }})
+
+          const createTagConnections = prisma.tagsOnPhotos.createMany({
             data: tags.map((tag) => {
-              console.log("trying to create tag");
               return { photoId: image.id, tagId: tag.id };
             }),
           });
+
+          const updateTagCount = prisma.tag.updateMany({
+            where: {
+              id: { in: tags.map((tag) => tag.id) },
+            },
+            data: {
+              count: {
+                increment: 1,
+              },
+            },
+          });
+
+          await prisma.$transaction([createTagConnections, updateTagCount]);
+          console.log("Passed tag transaction");
         }
       } catch (error) {
-        errorList.push(identifyError(error));
+        identifyError(error);
       }
     });
 
@@ -343,23 +384,7 @@ export async function handleCreatePhoto(prevState: State, formData: FormData) {
               skipDuplicates: true,
             });
           } catch (error) {
-            if (
-              error instanceof PrismaNamespace.PrismaClientKnownRequestError
-            ) {
-              errorList.push({
-                name: album.name ? album.name : "Untitled Album",
-                code: error.code,
-                message: error.message,
-              });
-            } else if (
-              error instanceof PrismaNamespace.PrismaClientUnknownRequestError
-            ) {
-              errorList.push({
-                name: album.name ? album.name : "Untitled Album",
-                message: error.message,
-              });
-            }
-            console.log(error);
+            identifyError(error);
           }
         });
       }

@@ -1,5 +1,3 @@
-// TODO shows thumbnail gallery of all images
-
 import { ImageList, ImageListItem } from "@mui/material";
 import { use } from "react";
 import Image from "next/image";
@@ -10,7 +8,6 @@ import { notFound } from "next/navigation";
 
 export default function Page() {
     const data: DataRequest = use((getPhotoList()))
-    console.log("data: " + data)
 
     if (!isPhotoArray(data)) {
         notFound();

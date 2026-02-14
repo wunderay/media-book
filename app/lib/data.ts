@@ -72,8 +72,33 @@ export async function getTagList() {
     const response: Tag[] = result;
     return response;
   } catch (error) {
-    return identifyError(error);
+    identifyError(error);
   }
+  return [];
+}
+
+export async function getPhotoTagList(pictureId: string) {
+  try {
+    const result = await prisma.tagsOnPhotos.findMany({
+      where: {
+        photoId: pictureId,
+      },
+      include: {
+        tag: true,
+      },
+      omit: {
+        photoId: true,
+        tagId: true,
+        assignedAt: true,
+      },
+    });
+    console.log("Taglist");
+    console.log(result);
+    return result;
+  } catch (error) {
+    identifyError(error);
+  }
+  return [];
 }
 
 export async function getPhoto(photoId: string) {
@@ -110,8 +135,9 @@ export async function getPhotoList(photoIdList?: string[]) {
     const response: Photo[] = result;
     return response;
   } catch (error) {
-    return identifyError(error);
+    identifyError(error);
   }
+  return [];
 }
 
 export async function getAlbumList() {
@@ -123,6 +149,29 @@ export async function getAlbumList() {
     const response: Album[] = result;
     return response;
   } catch (error) {
-    return identifyError(error);
+    identifyError(error);
   }
+  return [];
+}
+
+export async function getPhotosWithTag(searchTagId: number) {
+  try {
+    const photos = await prisma.photo.findMany({
+      where: {
+        TagsOnPhotos: {
+          some: {
+            tagId: searchTagId,
+          },
+        },
+      },
+    });
+    if (!photos) {
+      throw photos;
+    }
+    return photos;
+  } catch (error) {
+    identifyError(error);
+  }
+
+  return [];
 }

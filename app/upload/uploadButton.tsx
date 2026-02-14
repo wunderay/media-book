@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client'
 import { styled } from '@mui/material/styles';
 import Button from '@mui/material/Button';
@@ -18,11 +19,11 @@ const VisuallyHiddenInput = styled('input')({
 });
 
 export default function UploadButton() {
-  const [state, setState] = useState<FileList | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<FileList | null>(null);
   return <div>
     <ImageList sx={{ width: 500, height: 500 }} cols={1}>
       {
-        state && state ? Array.from(state).map((img) => {
+        uploadedImages && uploadedImages ? Array.from(uploadedImages).map((img) => {
           return <ImageListItem key={img.name}>
             <img src={URL.createObjectURL(img)} loading='lazy' alt='image preview' />
           </ImageListItem>
@@ -41,7 +42,7 @@ export default function UploadButton() {
         type="file"
         multiple
         name='images'
-        onChange={(event) => { console.log(event.target.files); setState(event.target.files) }}
+        onChange={(event) => { setUploadedImages(event.target.files) }}
       />
     </Button>
   </div>

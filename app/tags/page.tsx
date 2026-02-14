@@ -1,27 +1,30 @@
-import { List, ListItem } from "@mui/material";
-import { getTagList,  isTagArray } from "../lib/data";
+import { getTagList } from "../lib/data";
+import Link from "next/link";
+import StickyTable from "../lib/stickyTable";
+import { Button } from "@mui/material";
+import Add from '@mui/icons-material/Add'
 
+const columns = [
+    { id: 'name', label: "Name", minWidth: 170 },
+    { id: 'description', label: "Description", minWidth: 170 },
+    { id: 'count', label: "Count", minWidth: 170 }
+]
 
-export default async function Page(){
+export default async function Page() {
     const tags = await getTagList();
 
-    if (!tags) {
-        return <div>Null Array</div>
-    }
+    console.log(tags)
 
-    if (!isTagArray(tags)) {
-        return <div>Error Page</div>
+    if (!tags.length) {
+        return <div><h1>No Tags found</h1>
+            <Link href={"/tags/add"}><span>Add Tag</span></Link>
+        </div>
     }
-
 
     return <div>
-        <List>
-            {
-                tags && tags.map((tag) => 
-                <ListItem key={tag.name}>
-                    {tag.name}
-                </ListItem>)
-            }
-        </List>
+        <Link href="/tags/add">
+            <Button variant="contained" startIcon={<Add />}>Create New Tag</Button>
+        </Link>
+        <StickyTable rows={tags} columns={columns} />
     </div>
 }
